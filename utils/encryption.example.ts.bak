@@ -1,0 +1,182 @@
+/**
+ * Encryption Utilities - Usage Examples
+ * 
+ * This file demonstrates how to use the encryption utilities
+ * in different scenarios throughout the application.
+ */
+
+import { encrypt, decrypt } from './encryption';
+// import type { GPTAccount } from '@/types/database.types';
+
+// ============================================
+// Example 1: Basic Encryption/Decryption
+// ============================================
+
+export function basicEncryptionExample() {
+  const password = 'mySecretPassword123';
+  
+  // Encrypt
+  const encryptedPassword = encrypt(password);
+  console.log('Encrypted:', encryptedPassword);
+  
+  // Decrypt
+  const decryptedPassword = decrypt(encryptedPassword);
+  console.log('Decrypted:', decryptedPassword);
+  
+  // Verify
+  console.log('Match:', password === decryptedPassword); // true
+}
+
+// ============================================
+// Example 2: Encrypting Account Data Before Saving
+// ============================================
+
+export function encryptAccountData(accountData: Partial<GPTAccount>) {
+  // Encrypt sensitive fields before saving to database
+  const encryptedAccount = encryptFields(accountData, [
+    'password',
+    'authenticator_code'
+  ]);
+  
+  return encryptedAccount;
+}
+
+// Usage in API route:
+// const newAccount = {
+//   account_id: 'ACC001',
+//   email: 'user@example.com',
+//   password: 'plainPassword',
+//   authenticator_code: 'JBSWY3DPEHPK3PXP'
+// };
+// const encrypted = encryptAccountData(newAccount);
+// await supabase.from('gpt_accounts').insert(encrypted);
+
+// ============================================
+// Example 3: Decrypting Account Data After Fetching
+// ============================================
+
+export function decryptAccountData(encryptedAccount: GPTAccount) {
+  // Decrypt sensitive fields after fetching from database
+  const decryptedAccount = decryptFields(encryptedAccount, [
+    'password',
+    'authenticator_code'
+  ]);
+  
+  return decryptedAccount;
+}
+
+// Usage in API route:
+// const { data } = await supabase
+//   .from('gpt_accounts')
+//   .select('*')
+//   .eq('id', accountId)
+//   .single();
+// const decrypted = decryptAccountData(data);
+
+// ============================================
+// Example 4: Handling Encryption in API Routes
+// ============================================
+
+export async function createAccountAPIExample(request: Request) {
+  try {
+    const body = await request.json();
+    
+    // Validate input first
+    // ... validation code ...
+    
+    // Encrypt sensitive fields
+    const encryptedData = {
+      ...body,
+      password: encrypt(body.password),
+      authenticator_code: encrypt(body.authenticator_code)
+    };
+    
+    // Save to database
+    // const { data, error } = await supabase
+    //   .from('gpt_accounts')
+    //   .insert(encryptedData)
+    //   .select()
+    //   .single();
+    
+    // Return success (without sensitive data)
+    return Response.json({
+      success: true,
+      account: {
+        id: 1, // data.id
+        account_id: body.account_id,
+        email: body.email
+        // Don't return encrypted password or 2FA code
+      }
+    });
+  } catch (error) {
+    return Response.json(
+      { error: 'Failed to create account' },
+      { status: 500 }
+    );
+  }
+}
+
+// ============================================
+// Example 5: Decrypting for Code Display
+// ============================================
+
+export async function getDecryptedSecretExample(accountId: number) {
+  // Fetch account from database
+  // const { data } = await supabase
+  //   .from('gpt_accounts')
+  //   .select('authenticator_code')
+  //   .eq('id', accountId)
+  //   .single();
+  
+  const data = { authenticator_code: 'encrypted_value_here' };
+  
+  try {
+    // Decrypt the 2FA secret
+    const decryptedSecret = decrypt(data.authenticator_code);
+    
+    // Use for QR code generation
+    return decryptedSecret;
+  } catch (error) {
+    console.error('Failed to decrypt secret:', error);
+    throw new Error('Unable to retrieve account secret');
+  }
+}
+
+// ============================================
+// Example 6: Bulk Encryption for Multiple Accounts
+// ============================================
+
+export function bulkEncryptAccounts(accounts: Partial<GPTAccount>[]) {
+  return accounts.map(account => 
+    encryptFields(account, ['password', 'authenticator_code'])
+  );
+}
+
+// Usage:
+// const accounts = [
+//   { email: 'user1@example.com', password: 'pass1', authenticator_code: 'secret1' },
+//   { email: 'user2@example.com', password: 'pass2', authenticator_code: 'secret2' }
+// ];
+// const encrypted = bulkEncryptAccounts(accounts);
+// await supabase.from('gpt_accounts').insert(encrypted);
+
+// ============================================
+// Example 7: Error Handling
+// ============================================
+
+export function safeDecrypt(encryptedText: string): string | null {
+  try {
+    return decrypt(encryptedText);
+  } catch (error) {
+    console.error('Decryption error:', error);
+    return null;
+  }
+}
+
+// Usage:
+// const decrypted = safeDecrypt(encryptedPassword);
+// if (decrypted) {
+//   // Use decrypted value
+// } else {
+//   // Handle decryption failure
+// }
